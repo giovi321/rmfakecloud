@@ -614,15 +614,28 @@ func (fs *FileSystemStorage) CreateBlobDocument(uid, filename, parent string, st
 }
 
 func (fs *FileSystemStorage) createFromRmDoc(uid, parent string, stream io.Reader) (*storage.Document, error) {
-	data, err := io.ReadAll(stream)
+	// Spool the archive to disk instead of holding it in memory, and refuse
+	// it past rmDocMaxSize.
+	spool, err := os.CreateTemp("", "rmdoc-upload-*.zip")
 	if err != nil {
 		return nil, err
+	}
+	defer os.Remove(spool.Name())
+	defer spool.Close()
+
+	size, err := io.Copy(spool, io.LimitReader(stream, rmDocMaxSize+1))
+	if err != nil {
+		return nil, err
+	}
+	if size > rmDocMaxSize {
+		return nil, errRmDocTooLarge
 	}
 
-	zr, err := zip.NewReader(bytes.NewReader(data), int64(len(data)))
+	zr, err := zip.NewReader(spool, size)
 	if err != nil {
 		return nil, err
 	}
+	budget := newUnpackBudget(rmDocMaxUnpackedSize)
 
 	var metadataEntry *zip.File
 	for _, f := range zr.File {
@@ -637,12 +650,7 @@ func (fs *FileSystemStorage) createFromRmDoc(uid, parent string, stream io.Reade
 
 	docid := strings.TrimSuffix(metadataEntry.Name, storage.MetadataFileExt)
 
-	mr, err := metadataEntry.Open()
-	if err != nil {
-		return nil, err
-	}
-	metaBytes, err := io.ReadAll(mr)
-	mr.Close()
+	metaBytes, err := budget.readSmall(metadataEntry)
 	if err != nil {
 		return nil, err
 	}
@@ -675,15 +683,14 @@ func (fs *FileSystemStorage) createFromRmDoc(uid, parent string, stream io.Reade
 
 	for _, f := range zr.File {
 		if strings.HasSuffix(f.Name, storage.ContentFileExt) {
-			cr, err := f.Open()
+			contentBytes, err := budget.readSmall(f)
+			if err == errRmDocTooLarge {
+				return nil, err
+			}
 			if err == nil {
 				var contentFile models.ContentFile
-				contentBytes, err := io.ReadAll(cr)
-				cr.Close()
-				if err == nil {
-					if json.Unmarshal(contentBytes, &contentFile) == nil && contentFile.FileType != "" {
-						hashDoc.PayloadType = contentFile.FileType
-					}
+				if json.Unmarshal(contentBytes, &contentFile) == nil && contentFile.FileType != "" {
+					hashDoc.PayloadType = contentFile.FileType
 				}
 			}
 			break
@@ -700,23 +707,8 @@ func (fs *FileSystemStorage) createFromRmDoc(uid, parent string, stream io.Reade
 			continue
 		}
 
-		rc, err := f.Open()
+		fileHash, fileSize, err := budget.storeEntry(f, blobStorage)
 		if err != nil {
-			return nil, err
-		}
-		fileData, err := io.ReadAll(rc)
-		rc.Close()
-		if err != nil {
-			return nil, err
-		}
-
-		reader := bytes.NewReader(fileData)
-		fileHash, fileSize, err := models.Hash(reader)
-		if err != nil {
-			return nil, err
-		}
-		reader.Seek(0, io.SeekStart)
-		if err := blobStorage.Write(fileHash, reader); err != nil {
 			return nil, err
 		}
 

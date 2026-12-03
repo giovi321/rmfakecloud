@@ -97,6 +97,7 @@ type Config struct {
 	DataDir           string
 	RegistrationOpen  bool
 	CreateFirstUser   bool
+	SetupToken        string // password of the first web login while CreateFirstUser is set
 	JWTSecretKey      []byte
 	JWTRandom         bool
 	Certificate       tls.Certificate

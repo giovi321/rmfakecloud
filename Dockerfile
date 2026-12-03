@@ -2,7 +2,8 @@ ARG VERSION=0.0.0
 FROM --platform=$BUILDPLATFORM node:lts AS uibuilder
 ENV PNPM_HOME="/pnpm"
 ENV PATH="$PNPM_HOME:$PATH"
-RUN corepack enable pnpm && corepack install -g pnpm@latest-9
+# node:lts no longer ships corepack (removed in Node 25), so pnpm comes from npm
+RUN npm install -g pnpm@9
 
 WORKDIR /src
 #COPY ui/package.json ui/pnpm-lock.yaml /src

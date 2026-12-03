@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"crypto/subtle"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -86,6 +87,44 @@ func (app *ReactAppWrapper) register(c *gin.Context) {
 	c.JSON(http.StatusOK, user)
 }
 
+// createFirstUser creates the admin account on the first login of a new
+// instance. The password must be the setup token logged at startup, so that
+// reaching the login page before the owner does is not enough to take the
+// instance. It returns false when it has already answered the request.
+func (app *ReactAppWrapper) createFirstUser(c *gin.Context, form viewmodel.LoginForm) bool {
+	app.firstUserMu.Lock()
+	defer app.firstUserMu.Unlock()
+
+	if !app.cfg.CreateFirstUser {
+		return true
+	}
+	token := app.cfg.SetupToken
+	if token == "" || subtle.ConstantTimeCompare([]byte(form.Password), []byte(token)) != 1 {
+		log.Warn(uiLogger, "first login without the setup token, ip: ", c.ClientIP())
+		c.AbortWithStatusJSON(http.StatusUnauthorized,
+			viewmodel.NewErrorResponse("No account exists yet: log in with the setup token from the server log as the password"))
+		return false
+	}
+
+	log.Info("Creating an admin user")
+	user, err := model.NewUser(form.Email, form.Password)
+	if err != nil {
+		log.Error("[login]", err)
+		c.AbortWithStatus(http.StatusInternalServerError)
+		return false
+	}
+	user.IsAdmin = true
+	if err = app.userStorer.RegisterUser(user); err != nil {
+		log.Error("[login] Register ", err)
+		c.AbortWithStatus(http.StatusInternalServerError)
+		return false
+	}
+	app.cfg.CreateFirstUser = false
+	app.cfg.SetupToken = ""
+	log.Info("Admin user created: change its password, it is still the setup token")
+	return true
+}
+
 func (app *ReactAppWrapper) login(c *gin.Context) {
 	var form viewmodel.LoginForm
 	if err := c.ShouldBindJSON(&form); err != nil {
@@ -93,23 +132,8 @@ func (app *ReactAppWrapper) login(c *gin.Context) {
 		c.AbortWithStatus(http.StatusBadRequest)
 		return
 	}
-	// not really thread safe
-	if app.cfg.CreateFirstUser {
-		log.Info("Creating an admin user")
-		user, err := model.NewUser(form.Email, form.Password)
-		if err != nil {
-			log.Error("[login]", err)
-			c.AbortWithStatus(http.StatusInternalServerError)
-			return
-		}
-		user.IsAdmin = true
-		err = app.userStorer.RegisterUser(user)
-		if err != nil {
-			log.Error("[login] Register ", err)
-			c.AbortWithStatus(http.StatusInternalServerError)
-			return
-		}
-		app.cfg.CreateFirstUser = false
+	if !app.createFirstUser(c, form) {
+		return
 	}
 
 	// Try to find the user
@@ -815,7 +839,7 @@ func (app *ReactAppWrapper) screenshareGetRoom(c *gin.Context) {
 	roomID := c.Param("roomId")
 
 	room := app.roomManager.GetRoom(roomID)
-	if room == nil {
+	if room == nil || !app.roomManager.IsOwner(roomID, userID(c)) {
 		c.JSON(http.StatusNotFound, gin.H{"error": "room not found"})
 		return
 	}
@@ -876,7 +900,7 @@ func (app *ReactAppWrapper) screenshareSendAnswer(c *gin.Context) {
 	clientID := c.GetString(browserIDContextKey)
 	uid := userID(c)
 
-	if !app.roomManager.RoomExists(roomID) {
+	if !app.roomManager.IsOwner(roomID, uid) {
 		c.JSON(http.StatusNotFound, gin.H{"error": "room not found"})
 		return
 	}

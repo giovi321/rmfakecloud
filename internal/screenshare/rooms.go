@@ -267,6 +267,15 @@ func (rm *RoomManager) FindActiveRoom(userID string) string {
 	return ""
 }
 
+// IsOwner reports whether the room exists and was created by userID.
+func (rm *RoomManager) IsOwner(roomID, userID string) bool {
+	rm.mu.RLock()
+	defer rm.mu.RUnlock()
+
+	room, exists := rm.rooms[roomID]
+	return exists && userID != "" && room.ownerUserID == userID
+}
+
 func (rm *RoomManager) RoomExists(roomID string) bool {
 	rm.mu.RLock()
 	defer rm.mu.RUnlock()

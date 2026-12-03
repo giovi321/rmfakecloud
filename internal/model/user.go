@@ -161,8 +161,10 @@ func (u *User) SetPassword(raw string) (err error) {
 
 // CheckPassword checks the password
 func (u *User) CheckPassword(raw string) (bool, error) {
+	// "$argon2id$v=19$m=...,t=...,p=...$salt$hash" splits into six fields,
+	// the first one empty.
 	parts := strings.Split(u.Password, "$")
-	if len(parts) < 3 {
+	if len(parts) != 6 || parts[0] != "" || parts[1] != "argon2id" {
 		return false, errors.New("invalid password format")
 	}
 
@@ -176,6 +178,10 @@ func (u *User) CheckPassword(raw string) (bool, error) {
 	if err != nil {
 		return false, err
 	}
+	// argon2 panics on zero rounds or zero threads
+	if time < 1 || threads < 1 {
+		return false, errors.New("invalid password format")
+	}
 
 	salt, err := base64.RawStdEncoding.DecodeString(parts[4])
 	if err != nil {
@@ -185,6 +191,9 @@ func (u *User) CheckPassword(raw string) (bool, error) {
 	decodedHash, err := base64.RawStdEncoding.DecodeString(parts[5])
 	if err != nil {
 		return false, err
+	}
+	if len(decodedHash) == 0 {
+		return false, errors.New("invalid password format")
 	}
 	var keyLen = uint32(len(decodedHash))
 
