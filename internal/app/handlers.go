@@ -41,7 +41,17 @@ const (
 	// a way to invalidate the user token
 	tokenVersion   = 10
 	maxRequestSize = 7000000000
+
+	// limits for request bodies that are read into memory
+	maxHwrRequestSize = 32 << 20 // handwriting recognition: the strokes of a page
+	maxSignalingSize  = 1 << 20  // screenshare WebRTC offers, answers and candidates
+	maxReportSize     = 1 << 20  // sync and beta reports, only logged
 )
+
+// readBody reads the request body into memory, failing past limit bytes.
+func readBody(c *gin.Context, limit int64) ([]byte, error) {
+	return io.ReadAll(http.MaxBytesReader(c.Writer, c.Request.Body, limit))
+}
 
 func (app *App) getDeviceClaims(c *gin.Context) (*DeviceClaims, error) {
 	token, err := common.GetToken(c)
@@ -1205,7 +1215,7 @@ func (app *App) uploadRequest(c *gin.Context) {
 }
 
 func (app *App) handleHwr(c *gin.Context) {
-	body, err := io.ReadAll(c.Request.Body)
+	body, err := readBody(c, maxHwrRequestSize)
 	if err != nil || len(body) < 1 {
 		log.Warn("no body")
 		badReq(c, "missing bbody")
@@ -1305,7 +1315,7 @@ func (app *App) screenshareBroadcast(c *gin.Context) {
 		return
 	}
 
-	body, err := io.ReadAll(c.Request.Body)
+	body, err := readBody(c, maxSignalingSize)
 	if err != nil {
 		badReq(c, "invalid body")
 		return
@@ -1345,6 +1355,7 @@ func (app *App) screenshareDirect(c *gin.Context) {
 		Payload        json.RawMessage `json:"payload"`
 		TargetClientID string          `json:"targetClientId"`
 	}
+	c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, maxSignalingSize)
 	if err := c.ShouldBindJSON(&msg); err != nil {
 		badReq(c, "invalid body")
 		return
@@ -1385,7 +1396,7 @@ func (app *App) handleMQTTWebSocket(c *gin.Context) {
 
 // syncReports reports sync errors back
 func (app *App) syncReports(c *gin.Context) {
-	body, err := io.ReadAll(c.Request.Body)
+	body, err := readBody(c, maxReportSize)
 
 	if err != nil {
 		log.Warn("cant parse sync report, ignored")
