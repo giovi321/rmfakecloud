@@ -136,6 +136,10 @@ func (app *ReactAppWrapper) login(c *gin.Context) {
 	clientIP := c.ClientIP()
 	if app.loginLimiter.blocked(clientIP) {
 		log.Warn(uiLogger, "too many failed logins, login failed ip: ", clientIP)
+		if untrustedProxyHeaders(c.Request, app.cfg.TrustProxy) {
+			log.Warn(uiLogger, "this request came through a reverse proxy but RM_TRUST_PROXY is not set: ",
+				"every client counts as ", clientIP, " for the login limit, so one visitor's failures block password login for all. Set RM_TRUST_PROXY=1")
+		}
 		c.AbortWithStatusJSON(http.StatusTooManyRequests,
 			viewmodel.NewErrorResponse("Too many failed logins, try again later"))
 		return

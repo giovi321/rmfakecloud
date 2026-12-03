@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"net/http"
 	"sync"
 	"time"
 )
@@ -83,4 +84,14 @@ func (l *loginLimiter) succeed(addr string) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	delete(l.failures, addr)
+}
+
+// untrustedProxyHeaders reports a request that came through a reverse proxy
+// while RM_TRUST_PROXY is off. The limiter then sees the proxy's address for
+// every client, so failures from one visitor block password login for all.
+func untrustedProxyHeaders(r *http.Request, trustProxy bool) bool {
+	if trustProxy {
+		return false
+	}
+	return r.Header.Get("X-Forwarded-For") != "" || r.Header.Get("X-Real-IP") != ""
 }

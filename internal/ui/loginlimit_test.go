@@ -84,3 +84,27 @@ func TestPasswordLoginIsThrottledPerAddress(t *testing.T) {
 		t.Fatalf("right password while blocked: got %d, want 429", code)
 	}
 }
+
+func TestProxyHintOnlyWhenForwardedWithoutTrust(t *testing.T) {
+	cases := []struct {
+		name      string
+		trust     bool
+		forwarded bool
+		want      bool
+	}{
+		{"direct client", false, false, false},
+		{"proxy, not trusted", false, true, true},
+		{"proxy, trusted", true, true, false},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			r := httptest.NewRequest(http.MethodPost, "/ui/api/login", nil)
+			if tc.forwarded {
+				r.Header.Set("X-Forwarded-For", "203.0.113.7")
+			}
+			if got := untrustedProxyHeaders(r, tc.trust); got != tc.want {
+				t.Errorf("got %v, want %v", got, tc.want)
+			}
+		})
+	}
+}
