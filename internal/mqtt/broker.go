@@ -444,7 +444,8 @@ func (h *AuthHook) handleJoinRoom(senderClientID, userID string, msg *SignalingM
 		roomID = h.roomManager.FindActiveRoom(userID)
 	}
 
-	if roomID == "" || !h.roomManager.RoomExists(roomID) {
+	// A room of another user answers the same as a missing one.
+	if roomID == "" || !h.roomManager.IsOwner(roomID, userID) {
 		log.Infof("MQTT: room not found for join client=%s", senderClientID)
 		response := SignalingMessage{Type: "room-not-found"}
 		responseBytes, _ := json.Marshal(response)
@@ -492,6 +493,10 @@ func (h *AuthHook) handleBroadcast(senderClientID, userID string, msg *Signaling
 	if roomID == "" {
 		roomID = h.roomManager.FindActiveRoom(userID)
 	}
+	if roomID != "" && !h.roomManager.IsOwner(roomID, userID) {
+		log.Warnf("MQTT: broadcast to a room the user does not own, room=%s client=%s", roomID, senderClientID)
+		return
+	}
 
 	peers := h.getPeers(roomID, senderClientID)
 
@@ -531,6 +536,10 @@ func (h *AuthHook) handleDirect(senderClientID, userID string, msg *SignalingMes
 	roomID := msg.RoomId
 	if roomID == "" && h.roomManager != nil {
 		roomID = h.roomManager.FindActiveRoom(userID)
+	}
+	if roomID != "" && h.roomManager != nil && !h.roomManager.IsOwner(roomID, userID) {
+		log.Warnf("MQTT: direct message to a room the user does not own, room=%s client=%s", roomID, senderClientID)
+		return
 	}
 
 	directMsg := map[string]interface{}{
