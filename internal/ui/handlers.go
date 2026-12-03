@@ -839,7 +839,7 @@ func (app *ReactAppWrapper) screenshareGetRoom(c *gin.Context) {
 	roomID := c.Param("roomId")
 
 	room := app.roomManager.GetRoom(roomID)
-	if room == nil {
+	if room == nil || !app.roomManager.IsOwner(roomID, userID(c)) {
 		c.JSON(http.StatusNotFound, gin.H{"error": "room not found"})
 		return
 	}
@@ -900,7 +900,7 @@ func (app *ReactAppWrapper) screenshareSendAnswer(c *gin.Context) {
 	clientID := c.GetString(browserIDContextKey)
 	uid := userID(c)
 
-	if !app.roomManager.RoomExists(roomID) {
+	if !app.roomManager.IsOwner(roomID, uid) {
 		c.JSON(http.StatusNotFound, gin.H{"error": "room not found"})
 		return
 	}

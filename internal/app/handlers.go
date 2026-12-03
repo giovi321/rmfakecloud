@@ -1264,8 +1264,23 @@ func (app *App) screenshareCreateRoom(c *gin.Context) {
 	})
 }
 
+// ownedRoom returns the room ID from the path when the caller owns that room,
+// and answers 404 otherwise, the same as for a room that does not exist.
+func (app *App) ownedRoom(c *gin.Context) (string, bool) {
+	roomID := c.Param("roomId")
+	if !app.roomManager.IsOwner(roomID, userID(c)) {
+		c.JSON(http.StatusNotFound, gin.H{"error": "room not found"})
+		return "", false
+	}
+	return roomID, true
+}
+
 func (app *App) screenshareDeleteRoom(c *gin.Context) {
-	app.roomManager.DeleteRoom(c.Param("roomId"))
+	roomID, ok := app.ownedRoom(c)
+	if !ok {
+		return
+	}
+	app.roomManager.DeleteRoom(roomID)
 	c.Status(http.StatusNoContent)
 }
 
@@ -1286,12 +1301,19 @@ func (app *App) screenshareJoinActive(c *gin.Context) {
 }
 
 func (app *App) screenshareKeepalive(c *gin.Context) {
-	app.roomManager.Keepalive(c.Param("roomId"))
+	roomID, ok := app.ownedRoom(c)
+	if !ok {
+		return
+	}
+	app.roomManager.Keepalive(roomID)
 	c.Status(http.StatusOK)
 }
 
 func (app *App) screenshareGetRoom(c *gin.Context) {
-	roomID := c.Param("roomId")
+	roomID, ok := app.ownedRoom(c)
+	if !ok {
+		return
+	}
 
 	room := app.roomManager.GetRoom(roomID)
 	if room == nil {
@@ -1307,13 +1329,11 @@ func (app *App) screenshareGetRoom(c *gin.Context) {
 }
 
 func (app *App) screenshareBroadcast(c *gin.Context) {
-	roomID := c.Param("roomId")
-	deviceID := c.GetString(deviceIDKey)
-
-	if !app.roomManager.RoomExists(roomID) {
-		c.JSON(http.StatusNotFound, gin.H{"error": "room not found"})
+	roomID, ok := app.ownedRoom(c)
+	if !ok {
 		return
 	}
+	deviceID := c.GetString(deviceIDKey)
 
 	body, err := readBody(c, maxSignalingSize)
 	if err != nil {
@@ -1343,13 +1363,11 @@ func (app *App) screenshareBroadcast(c *gin.Context) {
 }
 
 func (app *App) screenshareDirect(c *gin.Context) {
-	roomID := c.Param("roomId")
-	deviceID := c.GetString(deviceIDKey)
-
-	if !app.roomManager.RoomExists(roomID) {
-		c.JSON(http.StatusNotFound, gin.H{"error": "room not found"})
+	roomID, ok := app.ownedRoom(c)
+	if !ok {
 		return
 	}
+	deviceID := c.GetString(deviceIDKey)
 
 	var msg struct {
 		Payload        json.RawMessage `json:"payload"`
