@@ -5,6 +5,7 @@ import (
 	"crypto/rand"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"image"
 	_ "image/png"
@@ -20,6 +21,7 @@ import (
 	"github.com/ddvk/rmfakecloud/internal/app/hub"
 	"github.com/ddvk/rmfakecloud/internal/common"
 	"github.com/ddvk/rmfakecloud/internal/config"
+	"github.com/ddvk/rmfakecloud/internal/model"
 	"github.com/ddvk/rmfakecloud/internal/email"
 	"github.com/ddvk/rmfakecloud/internal/hwr"
 	"github.com/ddvk/rmfakecloud/internal/integrations"
@@ -454,36 +456,19 @@ func (app *App) sendEmail(c *gin.Context) {
 		}
 	}
 
+	// The sender comes from the account record only. The "from" field of the
+	// request is ignored: trusting it let any paired device send mail that
+	// claims to come from an arbitrary address.
 	var userEmail *mail.Address
-	// try to use the user's email address if in the correct format
-	if user, err := app.userStorer.GetUser(uid); err == nil && user.Email != "" {
-		userEmail, err = mail.ParseAddress(user.Email)
-		if err != nil {
-			log.Warn(handlerLog, "user: ", uid, " has invalid email address: ", user.Email)
-		} else {
-			log.Debug("using user's email from their account")
-		}
+	if user, err := app.userStorer.GetUser(uid); err == nil {
+		userEmail = accountEmail(user)
 	}
 
-	// fallback FROM the request from the tablet
-	if userEmail == nil {
-		var err error
-		userEmail, err = mail.ParseAddress(req.From)
-		if err != nil {
-			log.Warn(handlerLog, err)
-			c.AbortWithStatus(http.StatusBadRequest)
-			return
-		}
-		log.Debug("using user's email from the request")
-	}
-
-	var from *mail.Address
-	var replyTo *mail.Address
-	if app.cfg.SMTPConfig.FromOverride != nil {
-		from = app.cfg.SMTPConfig.FromOverride
-		replyTo = userEmail
-	} else {
-		from = userEmail
+	from, replyTo, err := emailSender(userEmail, app.cfg.SMTPConfig.FromOverride)
+	if err != nil {
+		log.Warn(handlerLog, "user: ", uid, " ", err)
+		badReq(c, err.Error())
+		return
 	}
 
 	//parse TO addresses
@@ -521,6 +506,38 @@ func (app *App) sendEmail(c *gin.Context) {
 	}
 	c.Status(http.StatusOK)
 }
+
+// accountEmail returns the address on the user's record, or the user ID when
+// that is an address (accounts created with a login name have it as their ID),
+// or nil when the account has neither.
+func accountEmail(user *model.User) *mail.Address {
+	if user == nil {
+		return nil
+	}
+	for _, candidate := range []string{user.Email, user.ID} {
+		if candidate == "" {
+			continue
+		}
+		if addr, err := mail.ParseAddress(candidate); err == nil {
+			return addr
+		}
+	}
+	return nil
+}
+
+// emailSender picks the From and Reply-To addresses for a mail sent on behalf
+// of a user. account is the address on the user's own record, override is
+// RM_SMTP_FROM. Without either there is no address the server can vouch for.
+func emailSender(account, override *mail.Address) (from, replyTo *mail.Address, err error) {
+	if override != nil {
+		return override, account, nil
+	}
+	if account == nil {
+		return nil, nil, errors.New("account has no valid email address and RM_SMTP_FROM is not set: add an email address to the account or set RM_SMTP_FROM")
+	}
+	return account, nil, nil
+}
+
 func (app *App) listDocuments(c *gin.Context) {
 
 	uid := userID(c)

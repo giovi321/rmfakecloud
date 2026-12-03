@@ -14,6 +14,7 @@ import (
 	"github.com/ddvk/rmfakecloud/internal/app/passcodestore"
 	"github.com/ddvk/rmfakecloud/internal/common"
 	"github.com/ddvk/rmfakecloud/internal/config"
+	"github.com/ddvk/rmfakecloud/internal/model"
 	"github.com/ddvk/rmfakecloud/internal/hwr"
 	"github.com/ddvk/rmfakecloud/internal/mqtt"
 	"github.com/ddvk/rmfakecloud/internal/screenshare"
@@ -131,6 +132,8 @@ func NewApp(cfg *config.Config) App {
 		log.Warn(err)
 	}
 
+	warnAccountsWithoutSender(cfg, usrs)
+
 	if len(usrs) == 0 {
 		log.Warn("No users found, the first login will create a user")
 		//TODO: not thread safe
@@ -216,4 +219,18 @@ func (app *App) validateMQTTToken(token string) (string, error) {
 	}
 
 	return "", fmt.Errorf("invalid token")
+}
+
+// warnAccountsWithoutSender names the accounts that cannot send mail from the
+// tablet: mail goes out from the account's own address or RM_SMTP_FROM, never
+// from the address the tablet puts in the request.
+func warnAccountsWithoutSender(cfg *config.Config, users []*model.User) {
+	if cfg.SMTPConfig == nil || cfg.SMTPConfig.FromOverride != nil {
+		return
+	}
+	for _, u := range users {
+		if accountEmail(u) == nil {
+			log.Warnf("user %q has no valid email address and RM_SMTP_FROM is not set: sending email from the tablet will fail for this user", u.ID)
+		}
+	}
 }
