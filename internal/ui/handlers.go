@@ -100,7 +100,8 @@ func (app *ReactAppWrapper) createFirstUser(c *gin.Context, form viewmodel.Login
 	}
 	token := app.cfg.SetupToken
 	if token == "" || subtle.ConstantTimeCompare([]byte(form.Password), []byte(token)) != 1 {
-		log.Warn(uiLogger, "first login without the setup token, ip: ", c.ClientIP())
+		log.Warn(uiLogger, "first login without the setup token, login failed ip: ", c.ClientIP())
+		app.loginLimiter.fail(c.ClientIP())
 		c.AbortWithStatusJSON(http.StatusUnauthorized,
 			viewmodel.NewErrorResponse("No account exists yet: log in with the setup token from the server log as the password"))
 		return false
@@ -132,6 +133,13 @@ func (app *ReactAppWrapper) login(c *gin.Context) {
 		c.AbortWithStatus(http.StatusBadRequest)
 		return
 	}
+	clientIP := c.ClientIP()
+	if app.loginLimiter.blocked(clientIP) {
+		log.Warn(uiLogger, "too many failed logins, login failed ip: ", clientIP)
+		c.AbortWithStatusJSON(http.StatusTooManyRequests,
+			viewmodel.NewErrorResponse("Too many failed logins, try again later"))
+		return
+	}
 	if !app.createFirstUser(c, form) {
 		return
 	}
@@ -139,7 +147,8 @@ func (app *ReactAppWrapper) login(c *gin.Context) {
 	// Try to find the user
 	user, err := app.userStorer.GetUser(form.Email)
 	if err != nil {
-		log.Error(uiLogger, err, " cannot load user, login failed ip: ", c.ClientIP())
+		log.Error(uiLogger, err, " cannot load user, login failed ip: ", clientIP)
+		app.loginLimiter.fail(clientIP)
 		c.AbortWithStatus(http.StatusUnauthorized)
 		return
 	}
@@ -148,8 +157,9 @@ func (app *ReactAppWrapper) login(c *gin.Context) {
 		if err != nil {
 			log.Error(err)
 		} else if !ok {
-			log.Warn(uiLogger, "wrong password for: ", form.Email, ", login failed ip: ", c.ClientIP())
+			log.Warn(uiLogger, "wrong password for: ", form.Email, ", login failed ip: ", clientIP)
 		}
+		app.loginLimiter.fail(clientIP)
 		c.AbortWithStatus(http.StatusUnauthorized)
 		return
 	}
@@ -167,6 +177,7 @@ func (app *ReactAppWrapper) login(c *gin.Context) {
 		return
 	}
 
+	app.loginLimiter.succeed(clientIP)
 	c.String(http.StatusOK, tokenString)
 }
 

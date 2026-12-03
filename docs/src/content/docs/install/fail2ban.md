@@ -3,6 +3,8 @@ title: Fail2ban
 ---
 
 
+rmfakecloud also limits web logins on its own: after 5 failed attempts from one address within 10 minutes, that address gets `429 Too Many Requests` until the oldest failure is 10 minutes old. The limit is per server process and resets on restart. fail2ban goes further, banning the address at the firewall for every port, so it is still worth running on a public server.
+
 For a public server [fail2ban](https://www.fail2ban.org/wiki/index.php/Main_Page) adds some security by banning ip's after few (configurable) failed login attempts.
 Assuming rmfakecloud is running in docker via systemd and logs to the syslog (journalctl) and fail2ban is already installed and setup.
 Instructions install and setup fail2ban in the documentation of the used operating system or at https://github.com/fail2ban/fail2ban#installation .
