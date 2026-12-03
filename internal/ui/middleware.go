@@ -110,11 +110,10 @@ func (app *ReactAppWrapper) authMiddleware() gin.HandlerFunc {
 
 		brid := claims.BrowserID
 		c.Set(browserIDContextKey, brid)
-		for _, r := range claims.Roles {
-			if r == AdminRole {
-				c.Set(AdminRole, true)
-				break
-			}
+		// Like Disabled, the admin flag comes from the stored record: the
+		// role in the token is what the user was when the session started.
+		if user.IsAdmin {
+			c.Set(AdminRole, true)
 		}
 		log.Info("[ui-authmiddleware] User from token: ", uid)
 		c.Next()
