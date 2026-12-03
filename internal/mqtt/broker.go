@@ -199,7 +199,7 @@ func (b *Broker) Start() error {
 	if b.tlsConfig != nil {
 		log.Infof("MQTT TCP listener with TLS on port %s", b.port)
 	} else {
-		log.Infof("MQTT TCP listener (plain) on port %s", b.port)
+		log.Warnf("MQTT TCP listener on port %s has no TLS: device tokens cross the network in clear. Set TLS_CERT and TLS_KEY, or keep the port off untrusted networks", b.port)
 	}
 
 	go func() {

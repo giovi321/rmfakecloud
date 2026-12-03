@@ -177,6 +177,8 @@ TLS certificates are required for MQTT screen sharing. Desktop apps may not use 
 Requires overriding DNS for `vernemq-prod.cloud.remarkable.engineering` to point to your rmfakecloud instance and using a TCP (not HTTP) reverse proxy.  
 Without `ICE_SERVERS` set, screen sharing will work over USB and if the tablet and desktop app are on the same network.
 
+Without `TLS_CERT` and `TLS_KEY` the broker still listens on `MQTT_PORT`, in plain text, and logs a warning at startup. Clients log in to it with their device token, so anyone who can watch that traffic can take the token. Do not publish the port beyond a network you trust, or terminate TLS in front of it.
+
 ### Reverse proxy for MQTT (Screen sharing)
 
 MQTT uses TCP with TLS. Typical reverse proxies require TCP stream forwarding rather than HTTP proxying.
