@@ -87,6 +87,7 @@ type ReactAppWrapper struct {
 	oidcProvider  *gooidc.Provider
 	oauth2Config  oauth2.Config
 	oidcMu        sync.Mutex
+	firstUserMu   sync.Mutex
 	// discoverOIDC is the provider discovery call, injectable so tests can
 	// describe a provider that is down without reaching the network.
 	discoverOIDC func(context.Context, string) (*gooidc.Provider, error)

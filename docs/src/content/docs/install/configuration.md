@@ -17,6 +17,18 @@ The configuration is made through environment variables.
 | `RM_TRUST_PROXY`  | Trust the proxy for client ip addresses (X-Forwarded-For/X-Real-IP) default false |
 | `HASH_SCHEMA_VERSION` | Hash tree schema version: "3" or "4" (default: 3) |
 
+## First account
+
+When the data directory holds no users, the server logs a setup token at startup:
+
+```
+No users found. Create the admin account by logging in to the web UI with a username of your choice and this setup token as the password: <token>
+```
+
+Log in to the web UI with the username you want and the token as the password. That creates the admin account; change its password afterwards. Until then, any other login attempt is refused, so someone who reaches the page before you cannot claim the instance. A new token is generated on every start while no users exist.
+
+You can also create the first user from the command line, for example `rmfakecloud setuser -u <name> -p <password> -a`, before exposing the server.
+
 ## OIDC login for the web UI
 
 OpenID Connect covers the web UI only. The tablet keeps pairing with an enrolment

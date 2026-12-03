@@ -2,7 +2,9 @@ package app
 
 import (
 	"context"
+	"crypto/rand"
 	"crypto/tls"
+	"encoding/base64"
 	"fmt"
 	"net/http"
 	"strings"
@@ -14,8 +16,8 @@ import (
 	"github.com/ddvk/rmfakecloud/internal/app/passcodestore"
 	"github.com/ddvk/rmfakecloud/internal/common"
 	"github.com/ddvk/rmfakecloud/internal/config"
-	"github.com/ddvk/rmfakecloud/internal/model"
 	"github.com/ddvk/rmfakecloud/internal/hwr"
+	"github.com/ddvk/rmfakecloud/internal/model"
 	"github.com/ddvk/rmfakecloud/internal/mqtt"
 	"github.com/ddvk/rmfakecloud/internal/screenshare"
 	"github.com/ddvk/rmfakecloud/internal/storage"
@@ -117,7 +119,6 @@ func (app *App) Stop() {
 	}
 }
 
-
 // NewApp constructs an app
 func NewApp(cfg *config.Config) App {
 	debugMode := log.GetLevel() >= log.DebugLevel
@@ -135,9 +136,14 @@ func NewApp(cfg *config.Config) App {
 	warnAccountsWithoutSender(cfg, usrs)
 
 	if len(usrs) == 0 {
-		log.Warn("No users found, the first login will create a user")
-		//TODO: not thread safe
+		token, err := newSetupToken()
+		if err != nil {
+			log.Fatal("cannot generate the setup token: ", err)
+		}
 		cfg.CreateFirstUser = true
+		cfg.SetupToken = token
+		log.Warn("No users found. Create the admin account by logging in to the web UI with a username of your choice and this setup token as the password: ", token)
+		log.Warn("Change the admin password after the first login")
 	}
 	ntfHub := hub.NewHub()
 	pcStore := passcodestore.NewInMemory()
@@ -233,4 +239,13 @@ func warnAccountsWithoutSender(cfg *config.Config, users []*model.User) {
 			log.Warnf("user %q has no valid email address and RM_SMTP_FROM is not set: sending email from the tablet will fail for this user", u.ID)
 		}
 	}
+}
+
+// newSetupToken returns a random token for creating the first account.
+func newSetupToken() (string, error) {
+	b := make([]byte, 18)
+	if _, err := rand.Read(b); err != nil {
+		return "", err
+	}
+	return base64.RawURLEncoding.EncodeToString(b), nil
 }
