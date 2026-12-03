@@ -88,6 +88,7 @@ type ReactAppWrapper struct {
 	oauth2Config  oauth2.Config
 	oidcMu        sync.Mutex
 	firstUserMu   sync.Mutex
+	loginLimiter  *loginLimiter
 	// discoverOIDC is the provider discovery call, injectable so tests can
 	// describe a provider that is down without reaching the network.
 	discoverOIDC func(context.Context, string) (*gooidc.Provider, error)
@@ -133,8 +134,9 @@ func New(cfg *config.Config,
 			common.Sync10: backend10,
 			common.Sync15: backend15,
 		},
-		roomManager: roomManager,
-		mqtt:        mqttBroker,
+		roomManager:  roomManager,
+		mqtt:         mqttBroker,
+		loginLimiter: newLoginLimiter(loginMaxFailures, loginWindow),
 	}
 
 	staticWrapper.discoverOIDC = gooidc.NewProvider

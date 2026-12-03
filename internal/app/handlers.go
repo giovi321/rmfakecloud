@@ -13,6 +13,7 @@ import (
 	"mime/multipart"
 	"net/http"
 	"net/mail"
+	"net/url"
 	"regexp"
 	"strconv"
 	"strings"
@@ -21,11 +22,11 @@ import (
 	"github.com/ddvk/rmfakecloud/internal/app/hub"
 	"github.com/ddvk/rmfakecloud/internal/common"
 	"github.com/ddvk/rmfakecloud/internal/config"
-	"github.com/ddvk/rmfakecloud/internal/model"
 	"github.com/ddvk/rmfakecloud/internal/email"
 	"github.com/ddvk/rmfakecloud/internal/hwr"
 	"github.com/ddvk/rmfakecloud/internal/integrations"
 	"github.com/ddvk/rmfakecloud/internal/messages"
+	"github.com/ddvk/rmfakecloud/internal/model"
 	mqttmod "github.com/ddvk/rmfakecloud/internal/mqtt"
 	"github.com/ddvk/rmfakecloud/internal/storage"
 	"github.com/ddvk/rmfakecloud/internal/storage/fs"
@@ -1236,9 +1237,7 @@ func (app *App) connectWebSocket(c *gin.Context) {
 	log.Info("connecting websocket from: ", uid)
 
 	var upgrader = websocket.Upgrader{
-		CheckOrigin: func(r *http.Request) bool {
-			return true
-		},
+		CheckOrigin: app.websocketOriginAllowed,
 	}
 	connection, err := upgrader.Upgrade(c.Writer, c.Request, nil)
 
@@ -1393,12 +1392,35 @@ func (app *App) screenshareDirect(c *gin.Context) {
 	c.Status(http.StatusOK)
 }
 
+// websocketOriginAllowed accepts an upgrade without an Origin header, which is
+// what the tablet and the desktop apps send, or one from this server: its
+// Host as received, or the public host in STORAGE_URL when a reverse proxy
+// rewrites Host. Authentication is by header or MQTT login, not cookie, so
+// this is defence in depth rather than the only barrier.
+func (app *App) websocketOriginAllowed(r *http.Request) bool {
+	origin := r.Header.Get("Origin")
+	if origin == "" {
+		return true
+	}
+	u, err := url.Parse(origin)
+	if err != nil || u.Host == "" {
+		log.Warnf("websocket: refused unparseable origin %q", origin)
+		return false
+	}
+	if strings.EqualFold(u.Host, r.Host) {
+		return true
+	}
+	if public, err := url.Parse(app.cfg.StorageURL); err == nil && public.Host != "" && strings.EqualFold(u.Host, public.Host) {
+		return true
+	}
+	log.Warnf("websocket: refused origin %q for host %q", origin, r.Host)
+	return false
+}
+
 func (app *App) handleMQTTWebSocket(c *gin.Context) {
 	upgrader := websocket.Upgrader{
 		Subprotocols: []string{"mqtt"},
-		CheckOrigin: func(r *http.Request) bool {
-			return true
-		},
+		CheckOrigin:  app.websocketOriginAllowed,
 	}
 	conn, err := upgrader.Upgrade(c.Writer, c.Request, nil)
 	if err != nil {

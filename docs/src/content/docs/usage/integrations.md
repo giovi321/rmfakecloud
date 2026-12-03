@@ -9,6 +9,8 @@ outside of the tablet.
 
 You can edit your integrations using the Integration tab in the UI.
 
+Every user can add WebDAV, FTP, webhook and calendar integrations, and the server, not the tablet, connects to the addresses they enter. On an instance with several users, that lets each of them reach hosts on the server's own network, such as other services on the same machine or LAN. Give accounts only to people you would trust with that, or restrict the server's outgoing traffic at the firewall. Local folder integrations can only be set by editing `.userprofile` on the server.
+
 
 ## WebDAV
 
