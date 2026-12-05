@@ -1,8 +1,8 @@
 ARG VERSION=0.0.0
-FROM --platform=$BUILDPLATFORM node:lts AS uibuilder
+FROM --platform=$BUILDPLATFORM node:26 AS uibuilder
 ENV PNPM_HOME="/pnpm"
 ENV PATH="$PNPM_HOME:$PATH"
-# node:lts no longer ships corepack (removed in Node 25), so pnpm comes from npm
+# node 25+ no longer ships corepack, so pnpm comes from npm
 RUN npm install -g pnpm@9
 
 WORKDIR /src
