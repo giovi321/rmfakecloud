@@ -1,12 +1,12 @@
 import { useState, useEffect, useRef, useMemo } from "react";
 import { Button, ButtonGroup, Dropdown } from "react-bootstrap";
-import Navbar from 'react-bootstrap/Navbar';
 import { FaChevronRight, FaChevronLeft, } from "react-icons/fa6";
 import { AiOutlineDownload } from "react-icons/ai";
 import constants from "../../common/constants";
 
 import apiservice from "../../services/api.service"
 import NameTag from "../../components/NameTag"
+import Spinner from "../../components/Spinner"
 
 import { pdfjs, Document, Page } from "react-pdf";
 // import 'react-pdf/dist/Page/AnnotationLayer.css';
@@ -84,41 +84,36 @@ export default function FileViewer({ file, onSelect }) {
   },[pdfjs])
 
   return (
-    <>
-      <Navbar style={{ marginLeft: '-12px' }}>
-        { file && (<div><NameTag node={file} onSelect={onSelect} /></div>) }
-      </Navbar>
-
-      <Navbar>
-        {pages > 1 && (
-          <div>
-            <ButtonGroup aria-label="Basic example">
-              <Button size="sm" variant="outline-secondary" onClick={onPrev}><FaChevronLeft /></Button>
-              <Button size="sm" variant="outline-secondary" onClick={onNext}><FaChevronRight /></Button>
-            </ButtonGroup>
-            <span style={{ margin: '0 10px' }}>
-              Page: {page} of {pages}
-            </span>
-          </div>
-        )}
-        <div style={{ flex: 1 }}></div>
-
-        <Dropdown align="end">
-          <Dropdown.Toggle size="sm" variant="secondary">
-            <AiOutlineDownload />
-          </Dropdown.Toggle>
-          <Dropdown.Menu>
-            <Dropdown.Item onClick={onDownloadPdf}>Download PDF</Dropdown.Item>
-            <Dropdown.Item onClick={onDownloadRmdoc}>Download .rmdoc</Dropdown.Item>
-          </Dropdown.Menu>
-        </Dropdown>
-
-      </Navbar>
-
+    <div className="file-viewer">
+      <div className="folder-toolbar">
+        { file && <NameTag node={file} onSelect={onSelect} /> }
+        <div className="folder-actions">
+          {pages > 1 && (
+            <div className="file-pager">
+              <ButtonGroup aria-label="Pages">
+                <Button size="sm" variant="outline-secondary" onClick={onPrev} disabled={page <= 1} aria-label="Previous page"><FaChevronLeft aria-hidden="true" /></Button>
+                <Button size="sm" variant="outline-secondary" onClick={onNext} disabled={page >= pages} aria-label="Next page"><FaChevronRight aria-hidden="true" /></Button>
+              </ButtonGroup>
+              <span aria-live="polite">Page {page} of {pages}</span>
+            </div>
+          )}
+          <Dropdown align="end">
+            <Dropdown.Toggle size="sm" variant="outline-secondary">
+              <AiOutlineDownload aria-hidden="true" /> Download
+            </Dropdown.Toggle>
+            <Dropdown.Menu>
+              <Dropdown.Item onClick={onDownloadPdf}>PDF</Dropdown.Item>
+              <Dropdown.Item onClick={onDownloadRmdoc}>reMarkable document (.rmdoc)</Dropdown.Item>
+            </Dropdown.Menu>
+          </Dropdown>
+        </div>
+      </div>
 
       {file && (
-        <div ref={parent} style={{height: "95%"}}>
-		  <Document file={downloadUrl} onLoadSuccess={onLoadSuccess} options={options}>
+        <div ref={parent} className="file-canvas">
+		  <Document file={downloadUrl} onLoadSuccess={onLoadSuccess} options={options}
+            loading={<Spinner label="Loading document…" />}
+            error={<div className="filelist-empty">This document could not be shown. Download it instead.</div>}>
             <Page pageNumber={page} 
 							// width={ width } 
 							height={ height} 
@@ -128,6 +123,6 @@ export default function FileViewer({ file, onSelect }) {
           </Document>
         </div>
       )}
-    </>
+    </div>
   );
 }

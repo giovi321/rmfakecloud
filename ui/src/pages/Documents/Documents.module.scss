@@ -14,75 +14,72 @@
     }
 }
 
-.base {
-    background-color: $background2;
-    transition: background 0.3s ease;
-
-    &.accept {
-        background-color: $accept;
-    }
-
-    &.reject {
-        background-color: $reject;
-    }
-}
-
 .selected {
     color: $action;
-}
+    background-color: $selected-bg;
 
-.stretch {
-    display: flex;
-
-    flex: 1 1 0;
-
-    &.userid {
-        font-weight: bold;
+    :global(.treeitem-nodename) {
+        color: $foreground1;
+        font-weight: 500;
     }
-}
-
-.filedivider {
-    border-bottom: 2px solid $foreground1;
 }
 
 .upload {
     display: flex;
-
-    flex: 1;
     align-items: center;
-    flex-direction: column;
-
-    margin: 0;
-    padding: 20px;
-    border: 2px dashed;
-    border-top: none;
-    color: $foreground1;
-    background-color: $background1;
-
+    justify-content: center;
+    gap: 0.625rem;
+    min-height: 3.5rem;
+    padding: 0.75rem 1rem;
+    border: 1px dashed $border-input;
+    border-radius: $radius;
+    color: $muted;
+    background-color: transparent;
+    font-size: 0.875rem;
+    text-align: center;
+    cursor: pointer;
     outline: none;
-    transition: border .24s ease-in-out;
+    transition: border-color 150ms ease-out, background-color 150ms ease-out, color 150ms ease-out;
 
-    border-color: $foreground1;
+    svg {
+        flex: none;
+        font-size: 1.125rem;
+    }
+
+    .uploadLink {
+        color: $foreground1;
+        text-decoration: underline;
+        text-underline-offset: 0.2em;
+    }
+
+    &:hover {
+        border-color: $foreground2;
+        color: $foreground2;
+    }
+
+    &:focus-visible {
+        border-style: solid;
+        border-color: $action;
+    }
 
     &.uploadActive {
         border-color: $action;
+        background-color: $selected-bg;
+        color: $foreground1;
     }
 
     &.uploadAccept {
         border-color: $accept;
+        background-color: rgba(0, 230, 118, 0.08);
     }
 
     &.uploadReject {
         border-color: $reject;
+        background-color: rgba(255, 23, 68, 0.08);
     }
-}
 
-.uploadWaiting {
-    display: flex;
-    justify-content: center;
-    align-items: center;
-    padding-top: 1em;
-    border: none;
-    width: 100%;
-    background-color: transparent;
+    &.uploading {
+        cursor: progress;
+        border-style: solid;
+    }
 }

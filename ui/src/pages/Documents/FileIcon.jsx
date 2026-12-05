@@ -1,4 +1,4 @@
-import { BsFilePdf, BsFolder, BsFileEarmark, BsFileEarmarkText, BsCloud, BsFile, BsTrash } from "react-icons/bs";
+import { BsFilePdf, BsFolder, BsFileEarmark, BsFileEarmarkText, BsCloud, BsFile, BsTrash, BsTablet } from "react-icons/bs";
 
 export default function FileIcon({ file }) {
 
@@ -6,7 +6,7 @@ export default function FileIcon({ file }) {
     if (!!file.icon) {
       switch (file.icon) {
         case "device":
-          return <BsFile />
+          return <BsTablet />
         case "trash":
           return <BsTrash />
         case "cloud":
@@ -32,7 +32,7 @@ export default function FileIcon({ file }) {
   }
 
   return (
-    <span style={{ padding: '0 0.5em 0 0' }}>
+    <span className="fileicon" style={{ padding: '0 0.5em 0 0', display: 'inline-flex' }} aria-hidden="true">
       <Icon />
     </span>
   );

@@ -1,6 +1,6 @@
 import React, { useState, useRef, useEffect } from "react";
 import { Form, InputGroup, Button } from "react-bootstrap";
-import { FaEye } from "react-icons/fa";
+import { FaEye, FaEyeSlash } from "react-icons/fa";
 
 function PasswordField(props) {
   const [inputType, setInputType] = useState("password");
@@ -34,8 +34,13 @@ function PasswordField(props) {
         onBlur={saveCursorPosition}
         autoComplete="new-password"
       />
-      <Button onClick={showHide}>
-        <FaEye />
+      <Button
+        variant="outline-secondary"
+        onClick={showHide}
+        aria-label={inputType === "text" ? "Hide password" : "Show password"}
+        title={inputType === "text" ? "Hide password" : "Show password"}
+      >
+        {inputType === "text" ? <FaEyeSlash aria-hidden="true" /> : <FaEye aria-hidden="true" />}
       </Button>
     </InputGroup>
   );

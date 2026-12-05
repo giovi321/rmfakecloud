@@ -1,12 +1,24 @@
 import React, {useState} from "react";
 import useFetch from "../../hooks/useFetch";
 import Spinner from "../../components/Spinner";
-import {Alert, Button, Card, Container, Modal, Table} from "react-bootstrap";
+import {Alert, Button, Modal, Table} from "react-bootstrap";
+import PageHeader from "../../components/PageHeader";
 import IntegrationModal from "./IntegrationModal";
 import NewIntegrationModal from "./NewIntegrationModal";
 import apiService from "../../services/api.service";
 import { toast } from "react-toastify";
 const integrationListUrl = "integrations";
+
+// Same names the integration form offers
+const providerLabels: Record<string, string> = {
+  localfs: "Directory in file system",
+  webdav: "WebDAV",
+  ftp: "FTP",
+  dropbox: "Dropbox",
+  webhook: "Messaging webhook",
+  ics: "ICS Calendar",
+};
+const providerLabel = (p: string) => providerLabels[p] || p;
 
 const NewIntegration = 1;
 const UpdateIntegration = 2;
@@ -39,14 +51,16 @@ const Integrations = () => {
 
   if (error) {
     return (
+      <div className="page">
+        <PageHeader title="Integrations" />
         <Alert variant="danger">
-            <Alert.Heading>An Error Occurred</Alert.Heading>
-            {`Error ${error.status}: ${error.statusText}`}
+          Integrations could not be loaded (error {error.status}{error.statusText ? `: ${error.statusText}` : ""}). Reload the page to try again.
         </Alert>
+      </div>
     );
   }
 
-  const newIntegration = e => {
+  const newIntegration = () => {
     setState({
       showModal: NewIntegration,
       modalIntegration: null
@@ -73,44 +87,50 @@ const Integrations = () => {
   }
 
   return (
-    <Container>
-      <h3>Integrations</h3>
-      <Card>
-        <Table striped bordered hover className="mb-0">
-          <thead>
-            <tr>
-              <th>#</th>
-              <th>IntegrationId</th>
-              <th>Name</th>
-              <th>Provider</th>
-              <th><Button onClick={newIntegration}>New Integration</Button></th>
-            </tr>
-          </thead>
-          <tbody>
-            {!integrationList.length && (
+    <div className="page">
+      <PageHeader title="Integrations">
+        <Button onClick={newIntegration}>New integration</Button>
+      </PageHeader>
+      {!integrationList.length ? (
+        <div className="data-panel empty-state">
+          <h2>No integrations yet</h2>
+          <p>Integrations let the tablet reach your own storage, calendars and webhooks through this server.</p>
+          <Button onClick={newIntegration}>New integration</Button>
+        </div>
+      ) : (
+        <div className="data-panel">
+          <Table hover responsive>
+            <thead>
               <tr>
-                <td colSpan={5} className="text-center">No integration</td>
+                <th>Name</th>
+                <th>Provider</th>
+                <th className="d-none d-md-table-cell">ID</th>
+                <th><span className="visually-hidden">Actions</span></th>
               </tr>
-            )}
-            {integrationList.map((i, index) => (
-              <tr key={i.ID} onClick={() => openModal(index)} style={{ cursor: "pointer" }}>
-                <td>{index}</td>
-                <td>{i.ID}</td>
-                <td>{i.Name}</td>
-                <td>{i.Provider}</td>
-                <td><Button variant="danger" onClick={(e) => remove(e,i.ID,i.Name)}>Delete</Button></td>
-              </tr>
-            ))}
-          </tbody>
-        </Table>
-        <Modal show={state.showModal === UpdateIntegration} onHide={closeModal} className="transparent-modal">
-          <IntegrationModal integration={state.modalIntegration} onSave={onSave} onClose={closeModal} headerText={`Change Integration: ${state.modalIntegration?.Name}`} />
-        </Modal>
-        <Modal show={state.showModal === NewIntegration} onHide={closeModal} className="transparent-modal">
-          <NewIntegrationModal onSave={onSave} onClose={closeModal} />
-        </Modal>
-      </Card>
-    </Container>
+            </thead>
+            <tbody>
+              {integrationList.map((i, index) => (
+                <tr key={i.ID} onClick={() => openModal(index)} style={{ cursor: "pointer" }}>
+                  <td className="fw-medium">{i.Name}</td>
+                  <td>{providerLabel(i.Provider)}</td>
+                  <td className="cell-id d-none d-md-table-cell">{i.ID}</td>
+                  <td className="cell-actions">
+                    <Button size="sm" variant="outline-secondary" onClick={(e) => { e.stopPropagation(); openModal(index); }}>Edit</Button>
+                    <Button size="sm" variant="outline-danger" onClick={(e) => remove(e,i.ID,i.Name)}>Delete</Button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </Table>
+        </div>
+      )}
+      <Modal show={state.showModal === UpdateIntegration} onHide={closeModal} className="transparent-modal">
+        <IntegrationModal integration={state.modalIntegration} onSave={onSave} onClose={closeModal} headerText={`Edit integration: ${state.modalIntegration?.Name}`} />
+      </Modal>
+      <Modal show={state.showModal === NewIntegration} onHide={closeModal} className="transparent-modal">
+        <NewIntegrationModal onSave={onSave} onClose={closeModal} />
+      </Modal>
+    </div>
   );
 };
 

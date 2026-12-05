@@ -9,8 +9,8 @@ const LoggedOut = () => {
   const history = useHistory();
 
   return (
-    <div className="text-center mt-5">
-      <p>You have been logged out.</p>
+    <div className="empty-state">
+      <h1>You are logged out</h1>
       <Button onClick={() => history.push("/login")}>Log in again</Button>
     </div>
   );

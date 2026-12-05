@@ -1,43 +1,56 @@
 import React, {useState, useLayoutEffect} from "react";
 import apiservice from "../../services/api.service"
-import Stack from 'react-bootstrap/Stack';
 import Button from 'react-bootstrap/Button';
+import Alert from 'react-bootstrap/Alert';
 import { FaRepeat } from "react-icons/fa6";
+
+import styles from "./Connect.module.scss";
 
 export default function CodeGenerator() {
 
   const [code, setCode] = useState("")
   const [error, setError] = useState("")
+  const [loading, setLoading] = useState(false)
 
   const newCode = async () => {
     setCode("")
+    setError("")
+    setLoading(true)
     const code = await apiservice.getCode()
       .catch(e => {
         setError(e)
       })
-    setCode(code)
+      .finally(() => setLoading(false))
+    setCode(code || "")
   }
 
   useLayoutEffect(() => {
     newCode()
   }, [])
 
-  if (error) {
-    return <div>{error.message}</div>;
-  }
-
   return (
-    <>
-      <Stack gap={5} style={{alignItems: 'center', marginTop: '15vh'}}>
-        <div className="p-2">
-          <Button onClick={newCode}>
-            <FaRepeat />
-          </Button>
-        </div>
-        <div className="p-2">
-          <h1 style={{ letterSpacing: "10px" }}>{code}</h1>
-        </div>
-      </Stack>
-    </>
+    <div className="page">
+      <div className={styles.connect}>
+        <h1>Connect a device</h1>
+        <p className="page-lede">
+          Enter this one-time code on the tablet or in a reMarkable app when it
+          asks for one, to pair it with this server.
+        </p>
+
+        {error ? (
+          <Alert variant="danger">
+            A code could not be created: {error.message || String(error)}
+          </Alert>
+        ) : (
+          <output className={styles.code} aria-live="polite" aria-busy={loading}>
+            {code || <span className={styles.placeholder}>{loading ? "Creating code…" : ""}</span>}
+          </output>
+        )}
+
+        <Button variant="outline-secondary" onClick={newCode} disabled={loading}>
+          <FaRepeat aria-hidden="true" /> New code
+        </Button>
+      </div>
+    </div>
   );
 }

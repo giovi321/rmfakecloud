@@ -20,7 +20,6 @@ export default function OwnUserProfile() {
   });
 
   function handleChange({ target }) {
-    console.log(resetPasswordForm)
     setResetPasswordForm({ ...resetPasswordForm, [target.name]: target.value });
   }
 
@@ -29,14 +28,13 @@ export default function OwnUserProfile() {
 
     // if (!resetPasswordForm.email) _errors.email = "email is required";
     if (!resetPasswordForm.currentPassword)
-      _errors.currentPassword = "currentPassword id is required";
+      _errors.currentPassword = "Enter your current password";
     if (!resetPasswordForm.newPassword)
-      _errors.newPassword = "newPassword is required";
+      _errors.newPassword = "Enter a new password";
     if (!resetPasswordForm.confirmNewPassword)
-      _errors.confirmNewPassword = "confirm new password is required";
+      _errors.confirmNewPassword = "Repeat the new password";
     if (resetPasswordForm.confirmNewPassword !== resetPasswordForm.newPassword)
-      _errors.confirmNewPassword =
-        "confirm new password must match new password";
+      _errors.confirmNewPassword = "The two new passwords do not match";
 
     setFormErrors(_errors);
 
@@ -78,47 +76,42 @@ export default function OwnUserProfile() {
 
   return (
     <>
-      <h3>Reset password</h3>
+      <h2 className="fs-5 fw-semibold mt-4 mb-3">Change password</h2>
       <Form onSubmit={handleSubmit} autoComplete="off">
         <Form.Group controlId="formPassword">
-          <Form.Label>Old Password</Form.Label>
+          <Form.Label>Current password</Form.Label>
           <Form.Control
             className="mb-3"
             name="currentPassword"
             type="password"
-            placeholder="current password"
             value={resetPasswordForm.currentPassword}
             onChange={handleChange}
             autoComplete="off"
           />
           {formErrors.currentPassword && (
-            <div className="alert alert-danger">{formErrors.currentPassword}</div>
+            <div className="invalid-feedback d-block mt-n2 mb-3">{formErrors.currentPassword}</div>
           )}
         </Form.Group>
         <Form.Group controlId="formNewPassword">
-          <Form.Label>New Password</Form.Label>
+          <Form.Label>New password</Form.Label>
           <PasswordField
             name="newPassword"
-            placeholder="new password"
             value={resetPasswordForm.newPassword}
             onChange={handleChange}
           />
           {formErrors.newPassword && (
-            <div className="alert alert-danger">{formErrors.newPassword}</div>
+            <div className="invalid-feedback d-block mt-n2 mb-3">{formErrors.newPassword}</div>
           )}
         </Form.Group>
         <Form.Group controlId="formConfirmNewPassword">
-          <Form.Label>Confirm Password</Form.Label>
+          <Form.Label>Confirm new password</Form.Label>
           <PasswordField
             name="confirmNewPassword"
-            placeholder="confirm new password"
             value={resetPasswordForm.confirmNewPassword}
             onChange={handleChange}
           />
           {formErrors.confirmNewPassword && (
-            <div className="alert alert-danger">
-              {formErrors.confirmNewPassword}
-            </div>
+            <div className="invalid-feedback d-block mt-n2 mb-3">{formErrors.confirmNewPassword}</div>
           )}
         </Form.Group>
         {formErrors.error && (
@@ -128,7 +121,7 @@ export default function OwnUserProfile() {
         )}
 
         <Button variant="primary" type="submit">
-          Save
+          Change password
         </Button>
       </Form>
     </>

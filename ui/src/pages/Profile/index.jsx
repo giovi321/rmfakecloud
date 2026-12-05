@@ -1,5 +1,4 @@
-import Container from "react-bootstrap/Container";
-import Stack from "react-bootstrap/Stack";
+import PageHeader from "../../components/PageHeader";
 import { useAuthState } from "../../common/useAuthContext";
 
 import ResetPassword from "./ResetPassword";
@@ -7,16 +6,16 @@ import ResetPassword from "./ResetPassword";
 const Home = () => {
   const { state: { user } } = useAuthState();
   return (
-    <Container fluid>
-      <Stack>
-        <div>
-          {user.scopes === "sync15" && (<span>Using sync 15</span>)}
-        </div>
-        <div>
-          <ResetPassword />
-        </div>
-      </Stack>
-    </Container>
+    <div className="page">
+      <div className="page-narrow">
+        <PageHeader title="Profile" />
+        <p className="page-lede">
+          Signed in as <strong>{user.UserID}</strong>
+          {user.scopes === "sync15" && <>, using sync 1.5</>}
+        </p>
+        <ResetPassword />
+      </div>
+    </div>
   );
 };
 

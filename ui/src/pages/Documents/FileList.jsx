@@ -1,5 +1,5 @@
-import { useMemo } from "react";
-import { Stack } from "react-bootstrap";
+import { useEffect, useMemo, useRef } from "react";
+import { BsArrowDown, BsArrowUp, BsArrowDownUp } from "react-icons/bs";
 import {
   useReactTable,
   getCoreRowModel,
@@ -12,6 +12,11 @@ import moment from "moment";
 // optional: load user-specific locale from config
 // moment.locale(locale); // eg. 'de' or 'fr'
 
+function itemCount(n) {
+  if (n === 0) return 'Empty';
+  return n === 1 ? '1 item' : `${n} items`;
+}
+
 function formatBytes(bytes) {
   if(bytes === 0) return '0 Bytes';
   let k = 1024,
@@ -20,14 +25,42 @@ function formatBytes(bytes) {
   return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
 }
 
-export default function FileListViewer({ listStyle, files, onSelect, counter, selectedIds = [], onSelectItem }) {
+// A native checkbox only shows its third state through the DOM property
+function SelectAllCheckbox({ checked, indeterminate, onChange }) {
+  const ref = useRef(null);
+  useEffect(() => {
+    if (ref.current) ref.current.indeterminate = indeterminate;
+  }, [indeterminate]);
+  return (
+    <input
+      ref={ref}
+      type="checkbox"
+      className="form-check-input filelist-checkbox"
+      checked={checked}
+      onChange={onChange}
+      aria-label="Select all"
+    />
+  );
+}
+
+const columnClass = {
+  metadata: "col-size",
+  lastModified: "col-modified",
+};
+
+export default function FileListViewer({ listStyle, files, onSelect, selectedIds = [], onSelectItem, onSelectAll }) {
   const onClickItem = (file) => {
     onSelect(file);
   }
 
+  const allIds = (files || []).map((f) => f.id);
+  const selectedHere = allIds.filter((id) => selectedIds.includes(id));
+  const allSelected = allIds.length > 0 && selectedHere.length === allIds.length;
+  const someSelected = selectedHere.length > 0 && !allSelected;
+
   const isFolderClassName = (item) => {
-    if (item.isFolder) return "is-folder";
-    return "";
+    if (item.isFolder) return "filelist-name is-folder";
+    return "filelist-name";
   }
 
   // Define columns for TanStack Table
@@ -35,13 +68,11 @@ export default function FileListViewer({ listStyle, files, onSelect, counter, se
     () => [
       {
         id: 'select',
-        header: ({ table }) => (
-          <input
-            type="checkbox"
-            checked={table.getIsAllRowsSelected()}
-            indeterminate={table.getIsSomeRowsSelected()}
-            onChange={table.getToggleAllRowsSelectedHandler()}
-            onClick={(e) => e.stopPropagation()}
+        header: () => (
+          <SelectAllCheckbox
+            checked={allSelected}
+            indeterminate={someSelected}
+            onChange={() => onSelectAll && onSelectAll(allSelected ? [] : allIds)}
           />
         ),
         cell: ({ row }) => (
@@ -50,25 +81,24 @@ export default function FileListViewer({ listStyle, files, onSelect, counter, se
             checked={selectedIds.includes(row.original.id)}
             onChange={() => onSelectItem && onSelectItem(row.original.id)}
             onClick={(e) => e.stopPropagation()}
-            className="filelist-checkbox"
+            className="form-check-input filelist-checkbox"
+            aria-label={`Select ${row.original.data.name}`}
           />
         ),
         enableSorting: false,
-        size: 40,
       },
       {
         id: 'icon',
         header: '',
-        cell: ({ row }) => <FileIcon file={row.original.data} />,
+        cell: ({ row }) => <span className="filelist-icon"><FileIcon file={row.original.data} /></span>,
         enableSorting: false,
-        size: 40,
       },
       {
         accessorKey: 'data.name',
         id: 'name',
         header: 'Name',
         cell: ({ row }) => (
-          <div className={isFolderClassName(row.original)}>
+          <div className={isFolderClassName(row.original)} title={row.original.data.name}>
             {row.original.data.name}
           </div>
         ),
@@ -82,7 +112,7 @@ export default function FileListViewer({ listStyle, files, onSelect, counter, se
         accessorFn: (row) => row.isLeaf ? row.data.size : row.children?.length || 0,
         cell: ({ row }) => (
           <div className="filelist-metadata">
-            {!row.original.isLeaf && <span>{row.original.children?.length || "empty"}</span>}
+            {!row.original.isLeaf && <span>{itemCount(row.original.children?.length || 0)}</span>}
             {row.original.isLeaf && <span>{formatBytes(row.original.data.size)}</span>}
           </div>
         ),
@@ -95,7 +125,7 @@ export default function FileListViewer({ listStyle, files, onSelect, counter, se
       {
         accessorKey: 'data.lastModified',
         id: 'lastModified',
-        header: 'Last Modified',
+        header: 'Modified',
         cell: ({ row }) => (
           <div className="filelist-metadata">
             {moment(row.original.data.lastModified).format('L')}{" "}
@@ -110,7 +140,7 @@ export default function FileListViewer({ listStyle, files, onSelect, counter, se
         sortDescFirst: true, // Default to newest first for this column
       },
     ],
-    [selectedIds, onSelectItem]
+    [selectedIds, onSelectItem, onSelectAll, allSelected, someSelected, allIds.join(",")]
   );
 
   const table = useReactTable({
@@ -129,117 +159,102 @@ export default function FileListViewer({ listStyle, files, onSelect, counter, se
     },
   });
 
-  const gridFolderItems = files.filter(file => !file.isLeaf).map(file =>
-    <div className="filegrid-folder-item" key={file.id}>
-      <input
-        type="checkbox"
-        checked={selectedIds.includes(file.id)}
-        onClick={e => e.stopPropagation()}
-        onChange={() => onSelectItem && onSelectItem(file.id)}
-        className="filelist-checkbox"
-      />
-      <div className="filegrid-checkbox-spacer" onClick={() => onClickItem(file)}>
-        <FileIcon file={file.data} />
-        {file.data.name}
-      </div>
-    </div>
-  );
+  if (!files || files.length === 0) {
+    return <div className="filelist-empty">This folder is empty</div>;
+  }
 
-  const gridFileItems = files.filter(file => file.isLeaf).map(file =>
-    <div className="filegrid-file-item" key={file.id}>
-      <input
-        type="checkbox"
-        checked={selectedIds.includes(file.id)}
-        onClick={e => e.stopPropagation()}
-        onChange={() => onSelectItem && onSelectItem(file.id)}
-        className="filelist-checkbox"
-      />
-      <div className="filegrid-checkbox-spacer fileicon" onClick={() => onClickItem(file)}>
-        <FileIcon file={file.data} />
+  const gridItem = (file) => {
+    const selected = selectedIds.includes(file.id);
+    return (
+      <div
+        className={`filegrid-item${selected ? " is-selected" : ""}`}
+        key={file.id}
+        onClick={() => onClickItem(file)}
+        onKeyDown={(e) => { if (e.key === "Enter" && e.target === e.currentTarget) onClickItem(file); }}
+        tabIndex={0}
+      >
+        <input
+          type="checkbox"
+          checked={selected}
+          onClick={e => e.stopPropagation()}
+          onChange={() => onSelectItem && onSelectItem(file.id)}
+          className="form-check-input filelist-checkbox"
+          aria-label={`Select ${file.data.name}`}
+        />
+        <div className="filegrid-icon">
+          <FileIcon file={file.data} />
+        </div>
+        <div className={`filegrid-name${file.isLeaf ? "" : " is-folder"}`} title={file.data.name}>
+          {file.data.name}
+        </div>
+        <div className="filegrid-metadata">
+          {file.isLeaf ? formatBytes(file.data.size) : itemCount(file.children?.length || 0)}
+        </div>
       </div>
-      <div className="filename">
-        {file.data.name}
-      </div>
-      <div className="filegrid-metadata">
-        <span>{formatBytes(file.data.size)}</span>
-      </div>
-    </div>
-  );
+    );
+  };
+
+  const sortIcon = (column) => {
+    const dir = column.getIsSorted();
+    if (dir === 'asc') return <BsArrowUp aria-hidden="true" />;
+    if (dir === 'desc') return <BsArrowDown aria-hidden="true" />;
+    return <BsArrowDownUp aria-hidden="true" style={{ opacity: 0.5 }} />;
+  };
 
   return (
     <>
-      {files && (listStyle === "list") && (
-        <div>
-          <div style={{ height: '1em', width: '100%' }}></div>
-          <div className="filelist">
-            {/* Table header */}
-            {table.getHeaderGroups().map(headerGroup => (
-              <div key={headerGroup.id} className="filelist-header">
-                {headerGroup.headers.map(header => (
-                  <div
+      {listStyle === "list" && (
+        <div className="filelist mt-3" role="table" aria-label="Files">
+          {table.getHeaderGroups().map(headerGroup => (
+            <div key={headerGroup.id} className="filelist-header" role="row">
+              {headerGroup.headers.map(header => {
+                const column = header.column;
+                const content = header.isPlaceholder ? null : flexRender(column.columnDef.header, header.getContext());
+                const cls = `filelist-header-cell ${columnClass[column.id] || ""}`;
+                if (!column.getCanSort()) {
+                  return <div key={header.id} className={cls} role="columnheader">{content}</div>;
+                }
+                const dir = column.getIsSorted();
+                return (
+                  <button
                     key={header.id}
-                    className={`filelist-header-cell ${header.column.getCanSort() ? 'sortable' : ''}`}
-                    style={{
-                      width: header.getSize() !== 150 ? `${header.getSize()}px` : 'auto',
-                      flex: header.getSize() === 150 ? 1 : undefined,
-                      cursor: header.column.getCanSort() ? 'pointer' : 'default',
-                    }}
-                    onClick={header.column.getToggleSortingHandler()}
+                    type="button"
+                    role="columnheader"
+                    aria-sort={dir === 'asc' ? 'ascending' : dir === 'desc' ? 'descending' : 'none'}
+                    className={`${cls} sortable${dir ? " sorted" : ""}`}
+                    onClick={column.getToggleSortingHandler()}
                   >
-                    {header.isPlaceholder
-                      ? null
-                      : flexRender(
-                          header.column.columnDef.header,
-                          header.getContext()
-                        )}
-                    {header.column.getCanSort() && (
-                      <span className="sort-indicator">
-                        {header.column.getIsSorted() === 'asc' ? ' ↑' : header.column.getIsSorted() === 'desc' ? ' ↓' : ' ⇅'}
-                      </span>
-                    )}
-                  </div>
-                ))}
-              </div>
-            ))}
+                    {content}
+                    {sortIcon(column)}
+                  </button>
+                );
+              })}
+            </div>
+          ))}
 
-            {/* Table body */}
-            <Stack gap={1}>
-              {table.getRowModel().rows.map(row => (
-                <div
-                  key={row.id}
-                  className="filelist-item p-2"
-                  onClick={() => onClickItem(row.original)}
-                >
-                  <Stack direction="horizontal">
-                    {row.getVisibleCells().map(cell => (
-                      <div
-                        key={cell.id}
-                        style={{
-                          width: cell.column.getSize() !== 150 ? `${cell.column.getSize()}px` : 'auto',
-                          flex: cell.column.getSize() === 150 ? 1 : undefined,
-                        }}
-                      >
-                        {flexRender(cell.column.columnDef.cell, cell.getContext())}
-                      </div>
-                    ))}
-                  </Stack>
+          {table.getRowModel().rows.map(row => (
+            <div
+              key={row.id}
+              role="row"
+              className={`filelist-item${selectedIds.includes(row.original.id) ? " is-selected" : ""}`}
+              onClick={() => onClickItem(row.original)}
+              onKeyDown={(e) => { if (e.key === "Enter" && e.target === e.currentTarget) onClickItem(row.original); }}
+              tabIndex={0}
+            >
+              {row.getVisibleCells().map(cell => (
+                <div key={cell.id} role="cell" className={columnClass[cell.column.id] || ""} style={{ minWidth: 0 }}>
+                  {flexRender(cell.column.columnDef.cell, cell.getContext())}
                 </div>
               ))}
-            </Stack>
-          </div>
+            </div>
+          ))}
         </div>
       )}
 
-      {files && (listStyle === "grid") && (
-        <div>
-          <div style={{ height: '1em', width: '100%' }}></div>
-          <div className="filegrid">
-            {gridFolderItems}
-          </div>
-          <div style={{ height: '1em', width: '100%' }}></div>
-          <div className="filegrid">
-            {gridFileItems}
-          </div>
+      {listStyle === "grid" && (
+        <div className="filegrid">
+          {files.filter(f => !f.isLeaf).map(gridItem)}
+          {files.filter(f => f.isLeaf).map(gridItem)}
         </div>
       )}
     </>

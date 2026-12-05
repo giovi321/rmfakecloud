@@ -2,23 +2,19 @@ import DocumentTree from "./Tree";
 import apiservice from "../../services/api.service"
 import { useEffect, useRef, useState } from "react";
 import { useParams, useHistory } from "react-router-dom";
-import { Container, Row, Col } from "react-bootstrap";
 import File from "./File";
 import Folder from "./Folder";
-import Navbar from 'react-bootstrap/Navbar';
 import { BsSearch } from "react-icons/bs";
 import Form from 'react-bootstrap/Form';
-import Button from 'react-bootstrap/Button';
 import InputGroup from 'react-bootstrap/InputGroup';
 import { toast } from "react-toastify";
-import { useAuthState } from "../../common/useAuthContext";
+import Spinner from "../../components/Spinner";
 
 import styles from "./Documents.module.scss";
 
 export default function DocumentList() {
   const [selected, setSelected] = useState(null);
   const [term, setTerm] = useState("");
-  const [showSearch, setShowSearch] = useState(false);
   const [counter, setCounter] = useState(0);
   const [entries, setEntries] = useState([])
   const [initialSelectionSet, setInitialSelectionSet] = useState(false);
@@ -26,7 +22,6 @@ export default function DocumentList() {
 
   const { itemId } = useParams();
   const history = useHistory();
-  const { state: { user } } = useAuthState();
 
   const treeRef = useRef(null);
   const treeContainerRef = useRef(null);
@@ -227,35 +222,30 @@ export default function DocumentList() {
   }, [entries, itemId, initialSelectionSet]);
 
   return (
-    <Container fluid style={{height: "100%", display: "flex", flexDirection: "column", overflow: "hidden", padding: "25px 0 20px 0"}}>
-        <Row style={{flex: "1 1 auto", minHeight: 0}}>
-          <Col md={4} style={{display: "flex", flexDirection: "column", height: "100%"}}>
-            <Navbar style={{flexShrink: 0}}>
-              <div className={`${styles.stretch} ${styles.userid}`}>{user.UserID}</div>
-              <Button variant="outline" onClick={() => { setShowSearch(!showSearch); setTerm("") }}><BsSearch/></Button>
-            </Navbar>
+    <div className="documents">
+      <aside className="documents-sidebar" aria-label="Folders">
+        <InputGroup size="sm">
+          <InputGroup.Text>
+            <BsSearch aria-hidden="true" />
+          </InputGroup.Text>
+          <Form.Control
+            type="search"
+            value={term}
+            placeholder="Search files"
+            aria-label="Search files"
+            onChange={(e) => setTerm(e.currentTarget.value)}
+          />
+        </InputGroup>
 
-            {showSearch && <div style={{flexShrink: 0}}>
-              <InputGroup className="mb-3">
-                <InputGroup.Text>
-                  <BsSearch />
-                </InputGroup.Text>
-
-                <Form.Control autoFocus size="sm" type="text" value={term} onChange={(e) => { setTerm(e.currentTarget.value); }} />
-              </InputGroup>
-            </div>}
-
-            <div ref={treeContainerRef} className={styles.treeContainer} style={{flex: "1 1 auto", minHeight: 0, overflow: "auto"}}>
-              <DocumentTree selection={selected} onSelect={onSelect} treeRef={treeRef} term={term} entries={entries} height={treeHeight} />
-            </div>
-          </Col>
-          <Col md={8} style={{display: "flex", flexDirection: "column", height: "100%"}}>
-            <div style={{flex: "1 1 auto", minHeight: 0, overflow: "auto"}}>
-              {selected && selected.isLeaf && <File file={selected} onSelect={onSelect} />}
-              {selected && !selected.isLeaf && <Folder selection={selected} onSelect={onSelect} onUpdate={onUpdate} counter={counter} />}
-            </div>
-          </Col>
-        </Row>
-    </Container>
+        <div ref={treeContainerRef} className={styles.treeContainer} style={{flex: "1 1 auto", minHeight: 0, overflow: "auto"}}>
+          <DocumentTree selection={selected} onSelect={onSelect} treeRef={treeRef} term={term} entries={entries} height={treeHeight} />
+        </div>
+      </aside>
+      <section className="documents-main">
+        {!selected && <Spinner />}
+        {selected && selected.isLeaf && <File file={selected} onSelect={onSelect} />}
+        {selected && !selected.isLeaf && <Folder selection={selected} onSelect={onSelect} onUpdate={onUpdate} counter={counter} />}
+      </section>
+    </div>
   );
 }
