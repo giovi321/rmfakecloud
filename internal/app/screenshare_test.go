@@ -6,13 +6,15 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/ddvk/rmfakecloud/internal/app/hub"
 	"github.com/ddvk/rmfakecloud/internal/config"
 	"github.com/ddvk/rmfakecloud/internal/screenshare"
 	"github.com/gin-gonic/gin"
+	"github.com/google/uuid"
 )
 
 func screenshareRouter(rm *screenshare.RoomManager, uid string) *gin.Engine {
-	app := &App{cfg: &config.Config{}, roomManager: rm}
+	app := &App{cfg: &config.Config{}, roomManager: rm, hub: hub.NewHub()}
 	r := gin.New()
 	r.Use(func(c *gin.Context) {
 		c.Set(userIDKey, uid)
@@ -76,5 +78,37 @@ func TestScreenshareOwnerCanUseTheRoom(t *testing.T) {
 	}
 	if rm.RoomExists(room.RoomID) {
 		t.Fatal("owner could not delete the room")
+	}
+}
+
+// Rooms live in memory, so a restart drops them while the tablet keeps sending keepalives.
+// A keepalive for an unknown room re-creates it for the caller; a live room of another user stays refused.
+func TestScreenshareKeepaliveRestoresLostRoom(t *testing.T) {
+	rm := screenshare.NewRoomManager()
+	alice := screenshareRouter(rm, "alice")
+	roomID := uuid.NewString()
+
+	rec := httptest.NewRecorder()
+	alice.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/rooms/"+roomID+"/keepalive", nil))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("keepalive for a lost room: got %d, want 200", rec.Code)
+	}
+	if !rm.IsOwner(roomID, "alice") {
+		t.Fatal("lost room was not restored for its caller")
+	}
+
+	rec = httptest.NewRecorder()
+	screenshareRouter(rm, "mallory").ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/rooms/"+roomID+"/keepalive", nil))
+	if rec.Code != http.StatusNotFound {
+		t.Fatalf("keepalive by another user on a restored room: got %d, want 404", rec.Code)
+	}
+	if !rm.IsOwner(roomID, "alice") {
+		t.Fatal("another user took over the restored room")
+	}
+
+	rec = httptest.NewRecorder()
+	alice.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/rooms/not-a-uuid/keepalive", nil))
+	if rec.Code != http.StatusNotFound || rm.RoomExists("not-a-uuid") {
+		t.Fatalf("keepalive with a non-UUID room id: got %d, restored=%v; want 404, not restored", rec.Code, rm.RoomExists("not-a-uuid"))
 	}
 }
