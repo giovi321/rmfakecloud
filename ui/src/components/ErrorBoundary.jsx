@@ -18,7 +18,15 @@ class ErrorBoundary extends React.Component {
   render() {
     if (this.state.hasError) {
       // You can render any custom fallback UI
-      return <h1>Something went wrong: {this.state.errorMessage}</h1>;
+      return (
+        <div className="empty-state">
+          <h1>Something went wrong</h1>
+          <p>{this.state.errorMessage}</p>
+          <button type="button" className="btn btn-outline-secondary" onClick={() => window.location.reload()}>
+            Reload the page
+          </button>
+        </div>
+      );
     }
 
     return this.props.children;

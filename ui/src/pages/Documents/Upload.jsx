@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import { useDropzone } from "react-dropzone";
 import Spinner from "react-bootstrap/Spinner";
 import { toast } from "react-toastify";
+import { BsUpload } from "react-icons/bs";
 import apiservice from "../../services/api.service";
 
 import styles from "./Documents.module.scss";
@@ -42,7 +43,7 @@ export default function StyledDropzone({filesUploaded, uploadFolder}) {
       // await delay(100)
       filesUploaded();
     } catch (e) {
-      toast.error("upload error" + e.toString());
+      toast.error("Upload failed: " + (e.message || e.toString()));
     } finally {
       setUploading(false);
     }
@@ -71,20 +72,28 @@ export default function StyledDropzone({filesUploaded, uploadFolder}) {
             ${isDragReject ? styles.uploadReject : ""}`;
   }, [isDragActive, isDragReject, isDragAccept]);
 
-  const hint =
-    "Drag 'n' drop some files here, or click to select files to upload";
-  if (!uploading) {
+  if (uploading) {
     return (
-      <div {...getRootProps({ className })}>
-        <input {...getInputProps()} />
-        <p>{hint}</p>
-      </div>
-    );
-  } else {
-    return (
-      <div>
-        <Spinner animation="grow" />
+      <div className={`${styles.upload} ${styles.uploading}`} role="status">
+        <Spinner animation="border" size="sm" aria-hidden="true" />
+        <span>Uploading…</span>
       </div>
     );
   }
+
+  let hint = (
+    <span>
+      Drop PDF, EPUB or .rmdoc files here, or <span className={styles.uploadLink}>choose files</span>
+    </span>
+  );
+  if (isDragReject) hint = <span>Only PDF, EPUB and .rmdoc files can be uploaded</span>;
+  else if (isDragActive) hint = <span>Drop to upload to this folder</span>;
+
+  return (
+    <div {...getRootProps({ className })}>
+      <input {...getInputProps()} />
+      <BsUpload aria-hidden="true" />
+      {hint}
+    </div>
+  );
 }

@@ -1,9 +1,7 @@
-import Container from "react-bootstrap/Container";
-
 const Home = () => {
   return (
-    <Container fluid>
-      <main>
+    <div className="page">
+      <main className="page-prose">
         <h1>Welcome to your own reMarkable Cloud!</h1>
         <h2>About</h2>
         <p>
@@ -69,7 +67,7 @@ const Home = () => {
           </li>
         </ul>
       </main>
-    </Container>
+    </div>
   );
 };
 

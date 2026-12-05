@@ -65,7 +65,7 @@ export default function App() {
           </div>
         </Router>
       </AuthProvider>
-      <ToastContainer autoClose={2000} />
+      <ToastContainer autoClose={2000} theme="dark" />
     </>
   );
 }

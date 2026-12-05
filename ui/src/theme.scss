@@ -10,3 +10,15 @@ $action-rgb: 238, 123, 48;
 $action: #EE7B30;
 $accept: #00e676;
 $reject: #ff1744;
+
+// Second neutral layer (toolbars, table headers, panels) and the line weights
+// used between and around things. Lines stay quiet; inputs keep 3:1 against
+// the page so their edges are still findable.
+$surface: #2a2e33;
+$surface-hover: rgba(248, 247, 246, 0.06);
+$border: rgba(248, 247, 246, 0.12);
+$border-input: rgba(248, 247, 246, 0.38);
+$muted: #a7a198;
+$danger-text: #ff6b81;
+$selected-bg: rgba($action, 0.14);
+$radius: 0.5rem;

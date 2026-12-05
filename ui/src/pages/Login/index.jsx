@@ -53,7 +53,8 @@ const Login = () => {
   return (
     <div className={styles.container}>
       <div className={styles.formContainer}>
-        {errorMessage ? <p className={styles.error}>{errorMessage}</p> : null}
+        <h1 className={styles.title}>Sign in</h1>
+        {errorMessage ? <p className={styles.error} role="alert">{errorMessage}</p> : null}
 
         {oidc.localLoginEnabled && (
           <Form>
@@ -65,7 +66,6 @@ const Login = () => {
                 autoFocus
                 onChange={(e) => setUsername(e.target.value)}
                 disabled={loading}
-                placeholder="Username"
                 autoComplete="username"
               />
             </Form.Group>
@@ -78,26 +78,26 @@ const Login = () => {
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 disabled={loading}
-                placeholder="Password"
                 autoComplete="current-password"
               />
             </Form.Group>
 
-            <Button type="submit" onClick={handleLogin} disabled={loading}>
-              Login
+            <Button type="submit" onClick={handleLogin} disabled={loading} className="w-100">
+              {loading ? "Signing in…" : "Sign in"}
             </Button>
           </Form>
         )}
 
-        {oidc.enabled && oidc.localLoginEnabled && <hr />}
+        {oidc.enabled && oidc.localLoginEnabled && <div className={styles.divider}><span>or</span></div>}
 
         {oidc.enabled && (
           // A plain link, not a fetch: this is a top level navigation to the
           // provider's own origin and has to leave the single page app.
           <Button
-            variant={oidc.localLoginEnabled ? "outline-primary" : "primary"}
+            variant={oidc.localLoginEnabled ? "outline-secondary" : "primary"}
             href="/ui/api/oidc/login"
             disabled={loading}
+            className="w-100"
           >
             {oidc.displayName}
           </Button>

@@ -1,7 +1,7 @@
 
 import { useState, useEffect, useRef, useCallback } from "react";
-import { Container, Alert, Spinner, Button } from "react-bootstrap";
-import { BsGearFill, BsFullscreenExit, BsArrowCounterclockwise, BsArrowClockwise } from "react-icons/bs";
+import { Container, Spinner, Button } from "react-bootstrap";
+import { BsGearFill, BsFullscreenExit, BsArrowCounterclockwise, BsArrowClockwise, BsCast } from "react-icons/bs";
 import pako from "pako";
 import constants from "../../common/constants";
 
@@ -512,28 +512,34 @@ export default function ScreenShare() {
   return (
     <Container className="mt-4">
       {status === STATUS.ERROR && (
-        <Alert variant="info">
-          {errorMsg}
+        <div className="empty-state" role="status">
+          <BsCast className="empty-state-icon" aria-hidden="true" />
+          <h1>{disconnectedRef.current ? "Screen share ended" : "Screen share failed"}</h1>
+          <p>{errorMsg}</p>
           {disconnectedRef.current && (
-            <Button variant="outline-primary" size="sm" className="ms-3" onClick={reconnect}>
-              Reconnect
+            <Button variant="outline-secondary" onClick={reconnect}>
+              Wait for a new session
             </Button>
           )}
-        </Alert>
+        </div>
       )}
 
       {status === STATUS.WAITING && (
-        <Alert variant="info">
-          <Spinner animation="border" size="sm" className="me-2" />
-          Waiting for reMarkable to start screen sharing...
-        </Alert>
+        <div className="empty-state" role="status">
+          <BsCast className="empty-state-icon" aria-hidden="true" />
+          <h1>Waiting for the tablet</h1>
+          <p>Start screen sharing on your reMarkable. The screen appears here as soon as it connects.</p>
+          <Spinner animation="border" size="sm" aria-hidden="true" />
+        </div>
       )}
 
       {status === STATUS.CONNECTING && (
-        <Alert variant="info">
-          <Spinner animation="border" size="sm" className="me-2" />
-          Connecting to reMarkable...
-        </Alert>
+        <div className="empty-state" role="status">
+          <BsCast className="empty-state-icon" aria-hidden="true" />
+          <h1>Connecting…</h1>
+          <p>The tablet started sharing. Setting up the connection.</p>
+          <Spinner animation="border" size="sm" aria-hidden="true" />
+        </div>
       )}
 
       <div

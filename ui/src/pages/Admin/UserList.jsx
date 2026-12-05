@@ -4,6 +4,7 @@ import { Alert, Button, Modal, Table } from "react-bootstrap";
 
 import useFetch from "../../hooks/useFetch";
 import Spinner from "../../components/Spinner";
+import PageHeader from "../../components/PageHeader";
 import UserProfileModal from "./UserProfileModal";
 import NewUserModal from "./NewUserModal";
 import apiService from "../../services/api.service";
@@ -43,10 +44,12 @@ export default function UserList() {
 
   if (error) {
     return (
-      <Alert variant="danger">
-        <Alert.Heading>An Error Occurred</Alert.Heading>
-        {`Error ${error.status}: ${error.statusText}`}
-      </Alert>
+      <>
+        <PageHeader title="Users" />
+        <Alert variant="danger">
+          Users could not be loaded (error {error.status}{error.statusText ? `: ${error.statusText}` : ""}). Reload the page to try again.
+        </Alert>
+      </>
     );
   }
 
@@ -116,46 +119,49 @@ export default function UserList() {
 
   return (
     <>
-      <h3>Users</h3>
-      <Table striped bordered hover>
-        <thead>
-          <tr>
-            <th>#</th>
-            <th>UserId</th>
-            <th>Email</th>
-            <th>Name</th>
-            <th>Role</th>
-            <th>Status</th>
-            <th>Created At</th>
-            <th><Button onClick={newUser}>New User</Button></th>
-          </tr>
-        </thead>
-        <tbody>
-          {userList.map((x, index) => (
-            <tr key={x.userid} onClick={() => openModal(index)} style={{ cursor: "pointer" }}>
-              <td>{index}</td>
-              <td>{x.userid}</td>
-              <td>{x.email}</td>
-              <td>{x.Name}</td>
-              <td>{x.isAdmin && "admin"}</td>
-              <td>{x.disabled ? "disabled" : "active"}</td>
-              <td>{formatDate(x.CreatedAt)}</td>
-              <td>
-                <Button
-                  variant={x.disabled ? "success" : "warning"}
-                  onClick={(e) => toggleDisabled(e, x)}
-                >
-                  {x.disabled ? "Enable" : "Disable"}
-                </Button>{" "}
-                <Button variant="danger" onClick={(e) => remove(e,x.userid)}>Delete</Button>
-              </td>
+      <PageHeader title="Users">
+        <Button onClick={newUser}>New user</Button>
+      </PageHeader>
+      <div className="data-panel">
+        <Table hover responsive>
+          <thead>
+            <tr>
+              <th>User ID</th>
+              <th>Email</th>
+              <th>Name</th>
+              <th>Role</th>
+              <th>Status</th>
+              <th>Created</th>
+              <th><span className="visually-hidden">Actions</span></th>
             </tr>
-          ))}
-        </tbody>
-      </Table>
+          </thead>
+          <tbody>
+            {userList.map((x, index) => (
+              <tr key={x.userid} onClick={() => openModal(index)} style={{ cursor: "pointer" }}>
+                <td className="fw-medium">{x.userid}</td>
+                <td>{x.email}</td>
+                <td>{x.Name}</td>
+                <td>{x.isAdmin ? "Admin" : "User"}</td>
+                <td className={x.disabled ? "status-disabled" : ""}>{x.disabled ? "Disabled" : "Active"}</td>
+                <td className="text-nowrap" style={{ fontVariantNumeric: "tabular-nums" }}>{formatDate(x.CreatedAt)}</td>
+                <td className="cell-actions">
+                  <Button
+                    size="sm"
+                    variant="outline-secondary"
+                    onClick={(e) => toggleDisabled(e, x)}
+                  >
+                    {x.disabled ? "Enable" : "Disable"}
+                  </Button>
+                  <Button size="sm" variant="outline-danger" onClick={(e) => remove(e,x.userid)}>Delete</Button>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </Table>
+      </div>
 
       <Modal show={state.showModal === UpdateUser} onHide={closeModal} className="transparent-modal">
-        <UserProfileModal user={state.modalUser} onSave={onSave} onClose={closeModal} headerText={`Change User Email/Password: ${state.modalUser?.userid}`} />
+        <UserProfileModal user={state.modalUser} onSave={onSave} onClose={closeModal} headerText={`Edit user: ${state.modalUser?.userid}`} />
       </Modal>
       <Modal show={state.showModal === NewUser} onHide={closeModal} className="transparent-modal">
         <NewUserModal onSave={onSave} onClose={closeModal} />

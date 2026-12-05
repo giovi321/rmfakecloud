@@ -3,6 +3,7 @@ import { useHistory } from "react-router-dom";
 
 import apiService from "../../services/api.service";
 import { useAuthState } from "../../common/useAuthContext";
+import Spinner from "../../components/Spinner";
 
 // Where the server sends the browser once the provider callback has established
 // a session. The session cookie is HttpOnly, so the only way to find out who it
@@ -33,7 +34,7 @@ const OidcCallback = () => {
     };
   }, [dispatch, history]);
 
-  return <div className="text-center mt-5">Finishing login...</div>;
+  return <Spinner label="Finishing login…" />;
 };
 
 export default OidcCallback;

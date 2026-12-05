@@ -18,9 +18,9 @@ const DocumentTree = ({ selection, onSelect, treeRef, term, entries, height = 70
         ref={dragHandle}
         className={ node.isSelected ? styles.selected : ""}
       >
-        <div className={itemClassName(node.data)}>
+        <div className="treeitem-row">
           <FileIcon file={node.data} />
-          {node.data.name}
+          <span className={itemClassName(node.data)}>{node.data.name}</span>
         </div>
       </div>
     );
@@ -36,7 +36,7 @@ const DocumentTree = ({ selection, onSelect, treeRef, term, entries, height = 70
   }
 
   if (entries && !entries.length) {
-    return <div>No documents</div>;
+    return <div className="filelist-empty">No documents yet</div>;
   }
   return (
     <div>
@@ -50,8 +50,8 @@ const DocumentTree = ({ selection, onSelect, treeRef, term, entries, height = 70
         }}
         data={entries}
         selection={selection?.id}
-        rowHeight={36}
-        indent={36}
+        rowHeight={34}
+        indent={18}
         width="100%"
         height={height}
         renderCursor={Cursor}
